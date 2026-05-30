@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>APEX — Revenue Intelligence Platform</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --cyan: #00f5ff;
+    --violet: #8b5cf6;
+    --pink: #f472b6;
+    --green: #10b981;
+    --bg: #020408;
+    --card: rgba(255,255,255,0.03);
+    --border: rgba(255,255,255,0.07);
+    --border-glow: rgba(0,245,255,0.25);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    font-family: 'Space Grotesk', sans-serif;
+    color: #e2e8f0;
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  .font-display { font-family: 'Syne', sans-serif; }
+  .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.6;
+  }
+
+  /* Radial glow blobs */
+  .glow-blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.12;
+  }
+
+  /* Glassmorphism card */
+  .glass {
+    background: var(--card);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .glass-glow {
+    background: rgba(0,245,255,0.03);
+    border: 1px solid var(--border-glow);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 0 40px rgba(0,245,255,0.06), inset 0 0 40px rgba(0,245,255,0.02);
+  }
+
+  /* Custom range slider */
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: transparent;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--cyan) var(--pct, 30%), rgba(255,255,255,0.08) var(--pct, 30%));
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #020408;
+    border: 2px solid var(--cyan);
+    box-shadow: 0 0 12px var(--cyan), 0 0 24px rgba(0,245,255,0.3);
+    margin-top: -8px;
+    transition: box-shadow 0.15s ease;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 16px var(--cyan), 0 0 32px rgba(0,245,255,0.5);
+  }
+
+  input[type=range]::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.08);
+  }
+
+  input[type=range]::-moz-range-progress {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--cyan);
+  }
+
+  input[type=range]::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #020408;
+    border: 2px solid var(--cyan);
+    box-shadow: 0 0 12px var(--cyan);
+    cursor: pointer;
+  }
+
+  /* Slider 2 - violet theme */
+  .slider-violet::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, var(--violet) var(--pct, 30%), rgba(255,255,255,0.08) var(--pct, 30%));
+  }
+  .slider-violet::-webkit-slider-thumb {
+    border-color: var(--violet);
+    box-shadow: 0 0 12px var(--violet), 0 0 24px rgba(139,92,246,0.3);
+  }
+  .slider-violet::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 16px var(--violet), 0 0 32px rgba(139,92,246,0.5);
+  }
+
+  /* Metric bar */
+  .metric-bar-fill {
+    transition: width 0.25s cubic-bezier(0.4,0,0.2,1), box-shadow 0.25s ease;
+    height: 100%;
+    border-radius: 4px;
+  }
+
+  /* Ring SVG animation */
+  .ring-progress {
+    transition: stroke-dashoffset 0.3s cubic-bezier(0.4,0,0.2,1);
+    transform-origin: center;
+    transform: rotate(-90deg);
+  }
+
+  /* Neon text */
+  .neon-cyan {
+    color: var(--cyan);
+    text-shadow: 0 0 20px rgba(0,245,255,0.5), 0 0 40px rgba(0,245,255,0.2);
+  }
+  .neon-violet { color: var(--violet); text-shadow: 0 0 20px rgba(139,92,246,0.5); }
+  .neon-green { color: var(--green); text-shadow: 0 0 20px rgba(16,185,129,0.5); }
+
+  /* Glow border animation */
+  @keyframes borderPulse {
+    0%, 100% { box-shadow: 0 0 20px rgba(0,245,255,0.1), inset 0 0 20px rgba(0,245,255,0.02); }
+    50% { box-shadow: 0 0 40px rgba(0,245,255,0.2), inset 0 0 30px rgba(0,245,255,0.04); }
+  }
+  .border-pulse { animation: borderPulse 3s ease-in-out infinite; }
+
+  /* Fade in stagger */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .fade-up { animation: fadeUp 0.7s ease forwards; }
+  .delay-1 { animation-delay: 0.1s; opacity: 0; }
+  .delay-2 { animation-delay: 0.2s; opacity: 0; }
+  .delay-3 { animation-delay: 0.35s; opacity: 0; }
+  .delay-4 { animation-delay: 0.5s; opacity: 0; }
+  .delay-5 { animation-delay: 0.65s; opacity: 0; }
+
+  /* Number counter animation */
+  .counter { transition: all 0.25s ease; }
+
+  /* CTA button */
+  .btn-primary {
+    background: linear-gradient(135deg, rgba(0,245,255,0.15), rgba(139,92,246,0.1));
+    border: 1px solid rgba(0,245,255,0.4);
+    color: var(--cyan);
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-primary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0,245,255,0.1), rgba(139,92,246,0.1));
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .btn-primary:hover::before { opacity: 1; }
+  .btn-primary:hover {
+    border-color: var(--cyan);
+    box-shadow: 0 0 30px rgba(0,245,255,0.25), 0 0 60px rgba(0,245,255,0.1);
+    transform: translateY(-1px);
+  }
+
+  .btn-ghost {
+    border: 1px solid var(--border);
+    color: #94a3b8;
+    transition: all 0.2s ease;
+  }
+  .btn-ghost:hover {
+    border-color: rgba(255,255,255,0.2);
+    color: #e2e8f0;
+    background: rgba(255,255,255,0.04);
+  }
+
+  /* Comparison matrix */
+  .check-icon { color: var(--cyan); }
+  .cross-icon { color: #ef4444; opacity: 0.6; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,245,255,0.2); border-radius: 2px; }
+
+  /* Nav */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    background: rgba(2,4,8,0.8);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Divider line */
+  .divider {
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--border-glow), transparent);
+  }
+
+  /* Grid pattern overlay */
+  .grid-pattern {
+    background-image:
+      linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    33% { transform: translateY(-10px) rotate(1deg); }
+    66% { transform: translateY(-6px) rotate(-1deg); }
+  }
+  .float { animation: float 7s ease-in-out infinite; }
+
+  @keyframes scanline {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+  }
+  .scanline {
+    position: fixed;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(to right, transparent, rgba(0,245,255,0.03), transparent);
+    animation: scanline 8s linear infinite;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  @media (max-width: 640px) {
+    .hero-title { font-size: 2.5rem; line-height: 1.1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+
+<!-- Floating glow blobs -->
+<div class="glow-blob w-96 h-96 bg-cyan-400" style="top:-10%;left:-10%;"></div>
+<div class="glow-blob w-80 h-80 bg-violet-600" style="top:30%;right:-8%;"></div>
+<div class="glow-blob w-64 h-64 bg-pink-500" style="top:60%;left:30%;"></div>
+<div class="glow-blob w-72 h-72 bg-cyan-400" style="bottom:5%;right:20%;"></div>
+
+<!-- Grid pattern -->
+<div class="grid-pattern fixed inset-0 z-0 pointer-events-none"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,var(--cyan),var(--violet));">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1L14 4.5V11.5L8 15L2 11.5V4.5L8 1Z" stroke="white" stroke-width="1.5" fill="none"/><circle cx="8" cy="8" r="2" fill="white"/></svg>
+        </div>
+        <span class="font-display font-700 text-lg tracking-tight" style="font-weight:700;">APEX<span class="neon-cyan">.</span></span>
+      </div>
+      <div class="hidden md:flex items-center gap-8 text-sm text-slate-400">
+        <a href="#calculator" class="hover:text-white transition-colors cursor-pointer">Calculator</a>
+        <a href="#compare" class="hover:text-white transition-colors cursor-pointer">Compare</a>
+        <a href="#features" class="hover:text-white transition-colors cursor-pointer">Platform</a>
+      </div>
+      <div class="flex items-center gap-3">
+        <button class="btn-ghost text-sm px-4 py-2 rounded-lg font-medium cursor-pointer">Sign In</button>
+        <button class="btn-primary text-sm px-4 py-2 rounded-lg font-medium cursor-pointer">Get Demo →</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- MAIN WRAPPER -->
+<div class="relative z-10 pt-16">
+
+  <!-- HERO -->
+  <section class="min-h-screen flex flex-col justify-center px-4 sm:px-6 lg:px-8 py-24">
+    <div class="max-w-7xl mx-auto w-full">
+
+      <!-- Badge -->
+      <div class="fade-up delay-1 flex items-center gap-2 mb-8">
+        <div class="inline-flex items-center gap-2 glass px-4 py-2 rounded-full text-xs font-mono text-cyan-400 border-pulse">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+          REVENUE INTELLIGENCE PLATFORM — v4.2 LIVE
+        </div>
+      </div>
+
+      <!-- Headline -->
+      <div class="fade-up delay-2 max-w-5xl mb-6">
+        <h1 class="font-display hero-title text-6xl leading-none tracking-tight mb-4" style="font-weight:800;font-size:clamp(2.5rem,6vw,5.5rem);">
+          Stop Bleeding Revenue<br />
+          <span style="background:linear-gradient(135deg,var(--cyan),var(--violet),var(--pink));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
+            to Manual Processes.
+          </span>
+        </h1>
+        <p class="text-slate-400 text-xl max-w-2xl leading-relaxed">
+          APEX quantifies exactly how much revenue your team is hemorrhaging — then automates the recovery. See your ROI in under 90 seconds.
+        </p>
+      </div>
+
+      <!-- Stats row -->
+      <div class="fade-up delay-3 flex flex-wrap gap-8 mb-16 pt-4">
+        <div>
+          <div class="font-mono text-3xl font-bold neon-cyan">$2.4B+</div>
+          <div class="text-slate-500 text-sm mt-1">Revenue Recovered</div>
+        </div>
+        <div class="w-px bg-slate-800 hidden sm:block"></div>
+        <div>
+          <div class="font-mono text-3xl font-bold neon-violet">14,200+</div>
+          <div class="text-slate-500 text-sm mt-1">Teams Automated</div>
+        </div>
+        <div class="w-px bg-slate-800 hidden sm:block"></div>
+        <div>
+          <div class="font-mono text-3xl font-bold neon-green">3.8×</div>
+          <div class="text-slate-500 text-sm mt-1">Avg. ROI Multiplier</div>
+        </div>
+      </div>
+
+      <!-- CTA -->
+      <div class="fade-up delay-4 flex flex-wrap items-center gap-4">
+        <button class="btn-primary px-8 py-4 rounded-xl text-base font-semibold cursor-pointer">
+          Calculate My ROI — Free ↓
+        </button>
+        <button class="btn-ghost px-6 py-4 rounded-xl text-base cursor-pointer flex items-center gap-2">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="#94a3b8" stroke-width="1.5"/><path d="M10 8l6 4-6 4V8z" fill="#94a3b8"/></svg>
+          Watch 2-Min Demo
+        </button>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- CALCULATOR SECTION -->
+  <section id="calculator" class="py-24 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto">
+
+      <!-- Section label -->
+      <div class="flex items-center gap-3 mb-4">
+        <div class="h-px w-8 bg-cyan-400"></div>
+        <span class="font-mono text-xs text-cyan-400 tracking-widest uppercase">Revenue Calculator</span>
+      </div>
+      <h2 class="font-display text-4xl font-800 mb-3" style="font-weight:800;">Your Real-Time ROI<span class="neon-cyan">.</span></h2>
+      <p class="text-slate-500 mb-12 max-w-xl">Drag the sliders. Watch what your current operations are actually costing you — and what APEX recovers.</p>
+
+      <!-- Calculator Grid -->
+      <div class="grid grid-cols-1 xl:grid-cols-5 gap-6">
+
+        <!-- SLIDERS PANEL -->
+        <div class="xl:col-span-2 glass-glow rounded-2xl p-6 sm:p-8 border-pulse">
+          <div class="font-mono text-xs text-cyan-400 tracking-widest uppercase mb-6">Input Parameters</div>
+
+          <!-- Slider 1 -->
+          <div class="mb-8">
+            <div class="flex justify-between items-end mb-3">
+              <label class="text-sm text-slate-300 font-medium">Monthly Ad Spend</label>
+              <span id="spend-display" class="font-mono text-xl font-bold neon-cyan">$25,000</span>
+            </div>
+            <input
+              type="range"
+              id="spend-slider"
+              min="1000"
+              max="100000"
+              step="500"
+              value="25000"
+              class="w-full"
+              style="--pct:24%;"
+            />
+            <div class="flex justify-between mt-2 text-xs text-slate-600 font-mono">
+              <span>$1K</span><span>$100K</span>
+            </div>
+          </div>
+
+          <!-- Slider 2 -->
+          <div class="mb-8">
+            <div class="flex justify-between items-end mb-3">
+              <label class="text-sm text-slate-300 font-medium">Current Close Rate</label>
+              <span id="rate-display" class="font-mono text-xl font-bold neon-violet">18%</span>
+            </div>
+            <input
+              type="range"
+              id="rate-slider"
+              min="1"
+              max="50"
+              step="1"
+              value="18"
+              class="w-full slider-violet"
+              style="--pct:35%;"
+            />
+            <div class="flex justify-between mt-2 text-xs text-slate-600 font-mono">
+              <span>1%</span><span>50%</span>
+            </div>
+          </div>
+
+          <!-- Slider 3 -->
+          <div class="mb-2">
+            <div class="flex justify-between items-end mb-3">
+              <label class="text-sm text-slate-300 font-medium">Team Size (People)</label>
+              <span id="team-display" class="font-mono text-xl font-bold" style="color:var(--pink);text-shadow:0 0 20px rgba(244,114,182,0.5);">8</span>
+            </div>
+            <input
+              type="range"
+              id="team-slider"
+              min="1"
+              max="100"
+              step="1"
+              value="8"
+              class="w-full"
+              id="team-slider-el"
+            />
+            <div class="flex justify-between mt-2 text-xs text-slate-600 font-mono">
+              <span>1</span><span>100</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- METRICS PANEL -->
+        <div class="xl:col-span-3 flex flex-col gap-5">
+
+          <!-- Top metric row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+
+            <!-- Net Revenue Recovered -->
+            <div class="glass rounded-2xl p-6" style="border:1px solid rgba(0,245,255,0.15);background:rgba(0,245,255,0.03);">
+              <div class="text-xs font-mono text-slate-500 uppercase tracking-widest mb-2">Net Revenue Recovered</div>
+              <div id="revenue-display" class="font-display text-4xl font-800 neon-cyan mb-1" style="font-weight:800;">$0</div>
+              <div class="text-slate-500 text-xs">per month with APEX</div>
+              <!-- Mini bar -->
+              <div class="mt-4 h-1.5 rounded-full bg-white/5">
+                <div id="revenue-bar" class="metric-bar-fill rounded-full" style="width:45%;background:linear-gradient(to right,var(--cyan),rgba(0,245,255,0.4));box-shadow:0 0 8px var(--cyan);"></div>
+              </div>
+            </div>
+
+            <!-- Hours Reclaimed -->
+            <div class="glass rounded-2xl p-6" style="border:1px solid rgba(139,92,246,0.2);background:rgba(139,92,246,0.03);">
+              <div class="text-xs font-mono text-slate-500 uppercase tracking-widest mb-2">Hours Reclaimed</div>
+              <div id="hours-display" class="font-display text-4xl font-800 neon-violet mb-1" style="font-weight:800;">0 hrs</div>
+              <div class="text-slate-500 text-xs">monthly across team</div>
+              <!-- Mini bar -->
+              <div class="mt-4 h-1.5 rounded-full bg-white/5">
+                <div id="hours-bar" class="metric-bar-fill rounded-full" style="width:35%;background:linear-gradient(to right,var(--violet),rgba(139,92,246,0.4));box-shadow:0 0 8px var(--violet);"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ROI Score + Ring -->
+          <div class="glass rounded-2xl p-6 flex flex-col sm:flex-row items-center gap-6 flex-1" style="border:1px solid rgba(16,185,129,0.15);background:rgba(16,185,129,0.02);">
+
+            <!-- Ring visualizer -->
+            <div class="relative flex-shrink-0">
+              <svg width="160" height="160" viewBox="0 0 160 160" class="float">
+                <!-- Background ring -->
+                <circle cx="80" cy="80" r="66" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="8"/>
+                <!-- Progress ring -->
+                <circle
+                  id="ring-progress"
+                  cx="80" cy="80" r="66"
+                  fill="none"
+                  stroke="url(#ringGrad)"
+                  stroke-width="8"
+                  stroke-linecap="round"
+                  class="ring-progress"
+                  stroke-dasharray="414.7"
+                  stroke-dashoffset="207"
+                />
+                <defs>
+                  <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#00f5ff"/>
+                    <stop offset="100%" stop-color="#10b981"/>
+                  </linearGradient>
+                </defs>
+                <!-- Inner content -->
+                <text x="80" y="68" text-anchor="middle" fill="#00f5ff" font-family="JetBrains Mono" font-size="28" font-weight="700" id="ring-pct">50%</text>
+                <text x="80" y="88" text-anchor="middle" fill="#475569" font-family="Space Grotesk" font-size="11">ROI Score</text>
+                <text x="80" y="108" text-anchor="middle" fill="#94a3b8" font-family="Space Grotesk" font-size="11" id="ring-label">Strong</text>
+              </svg>
+            </div>
+
+            <!-- Breakdown -->
+            <div class="flex-1 w-full">
+              <div class="text-xs font-mono text-slate-500 uppercase tracking-widest mb-4">Savings Breakdown</div>
+              <div class="space-y-3">
+                <div>
+                  <div class="flex justify-between text-sm mb-1">
+                    <span class="text-slate-400">Ad Waste Eliminated</span>
+                    <span id="ad-waste" class="font-mono text-slate-200">$0</span>
+                  </div>
+                  <div class="h-1 rounded-full bg-white/5">
+                    <div id="ad-bar" class="metric-bar-fill" style="width:0%;background:linear-gradient(to right,var(--cyan),rgba(0,245,255,0.3));box-shadow:0 0 6px var(--cyan);"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-sm mb-1">
+                    <span class="text-slate-400">Revenue from Close Rate Lift</span>
+                    <span id="close-lift" class="font-mono text-slate-200">$0</span>
+                  </div>
+                  <div class="h-1 rounded-full bg-white/5">
+                    <div id="close-bar" class="metric-bar-fill" style="width:0%;background:linear-gradient(to right,var(--violet),rgba(139,92,246,0.3));box-shadow:0 0 6px var(--violet);"></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-sm mb-1">
+                    <span class="text-slate-400">Labor Cost Recovery</span>
+                    <span id="labor-save" class="font-mono text-slate-200">$0</span>
+                  </div>
+                  <div class="h-1 rounded-full bg-white/5">
+                    <div id="labor-bar" class="metric-bar-fill" style="width:0%;background:linear-gradient(to right,var(--pink),rgba(244,114,182,0.3));box-shadow:0 0 6px var(--pink);"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-5 pt-4 border-t border-white/5 flex items-center justify-between">
+                <span class="text-sm text-slate-500">Annual Upside</span>
+                <span id="annual-display" class="font-mono text-lg font-bold neon-green">$0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CTA row -->
+          <div class="glass rounded-xl px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4" style="border:1px solid var(--border);">
+            <div>
+              <div class="text-sm font-medium text-white">Ready to lock in this ROI?</div>
+              <div class="text-xs text-slate-500 mt-0.5">Join 14,200+ teams. Setup takes under 10 minutes.</div>
+            </div>
+            <button class="btn-primary px-6 py-3 rounded-xl text-sm font-semibold whitespace-nowrap cursor-pointer">
+              Start Free Trial →
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider mx-8"></div>
+
+  <!-- FEATURE COMPARISON MATRIX -->
+  <section id="compare" class="py-24 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto">
+
+      <div class="flex items-center gap-3 mb-4">
+        <div class="h-px w-8 bg-violet-400"></div>
+        <span class="font-mono text-xs text-violet-400 tracking-widest uppercase">Competitive Analysis</span>
+      </div>
+      <h2 class="font-display text-4xl font-800 mb-3" style="font-weight:800;">Why Elite Teams Switch<span class="neon-violet">.</span></h2>
+      <p class="text-slate-500 mb-12 max-w-xl">Stop patching together spreadsheets, legacy CRMs, and manual reporting. See the delta.</p>
+
+      <!-- Matrix -->
+      <div class="glass rounded-2xl overflow-hidden" style="border:1px solid var(--border);">
+
+        <!-- Header -->
+        <div class="grid grid-cols-3 sm:grid-cols-4 gap-0">
+          <div class="p-5 sm:p-6 col-span-1 sm:col-span-2 border-b border-r border-white/5">
+            <span class="text-xs font-mono text-slate-600 uppercase tracking-widest">Capability</span>
+          </div>
+          <div class="p-5 sm:p-6 border-b border-r border-white/5 flex flex-col items-center" style="background:rgba(0,245,255,0.04);">
+            <div class="w-8 h-8 rounded-lg mb-2 flex items-center justify-center" style="background:linear-gradient(135deg,var(--cyan),var(--violet));">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 1L14 4.5V11.5L8 15L2 11.5V4.5L8 1Z" stroke="white" stroke-width="1.5" fill="none"/><circle cx="8" cy="8" r="2" fill="white"/></svg>
+            </div>
+            <span class="font-display font-700 text-sm neon-cyan" style="font-weight:700;">APEX</span>
+          </div>
+          <div class="p-5 sm:p-6 border-b border-white/5 flex flex-col items-center">
+            <div class="w-8 h-8 rounded-lg mb-2 bg-slate-800 flex items-center justify-center">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="#64748b" stroke-width="2" stroke-linecap="round"/></svg>
+            </div>
+            <span class="text-slate-500 text-sm font-medium">Legacy Stack</span>
+          </div>
+        </div>
+
+        <!-- Rows -->
+        <div id="matrix-body">
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <div class="divider mx-8"></div>
+
+  <!-- PLATFORM FEATURES -->
+  <section id="features" class="py-24 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto">
+
+      <div class="flex items-center gap-3 mb-4">
+        <div class="h-px w-8" style="background:var(--green);"></div>
+        <span class="font-mono text-xs tracking-widest uppercase" style="color:var(--green);">Platform Modules</span>
+      </div>
+      <h2 class="font-display text-4xl font-800 mb-3" style="font-weight:800;">Built for Revenue at Scale<span class="neon-green">.</span></h2>
+      <p class="text-slate-500 mb-12 max-w-xl">Every module is engineered to eliminate a specific revenue leak. Deploy individually or as a unified intelligence stack.</p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+
+        <!-- Feature cards -->
+        <div class="glass rounded-2xl p-6 group hover:border-cyan-400/30 transition-all duration-300 cursor-default" style="border:1px solid var(--border);">
+          <div class="w-10 h-10 rounded-xl mb-4 flex items-center justify-center" style="background:rgba(0,245,255,0.1);border:1px solid rgba(0,245,255,0.2);">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke="#00f5ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="font-semibold text-white mb-2">Real-Time Bid Intelligence</div>
+          <div class="text-slate-500 text-sm leading-relaxed">ML-driven auction prediction that stops ad waste milliseconds before the bid fires. Average 31% reduction in CPA within 14 days.</div>
+          <div class="mt-4 flex items-center gap-2 text-xs text-cyan-400 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
+            <span>Explore module</span>
+            <span>→</span>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-6 group hover:border-violet-400/30 transition-all duration-300 cursor-default" style="border:1px solid var(--border);">
+          <div class="w-10 h-10 rounded-xl mb-4 flex items-center justify-center" style="background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.2);">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4" stroke="#8b5cf6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" stroke="#8b5cf6" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
+          <div class="font-semibold text-white mb-2">Pipeline Close Accelerator</div>
+          <div class="text-slate-500 text-sm leading-relaxed">Behavioral scoring and AI-timed follow-up sequences that lift close rates by an average 2.4× without adding headcount.</div>
+          <div class="mt-4 flex items-center gap-2 text-xs text-violet-400 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
+            <span>Explore module</span>
+            <span>→</span>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-6 group hover:border-pink-400/30 transition-all duration-300 cursor-default" style="border:1px solid var(--border);">
+          <div class="w-10 h-10 rounded-xl mb-4 flex items-center justify-center" style="background:rgba(244,114,182,0.1);border:1px solid rgba(244,114,182,0.2);">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="#f472b6" stroke-width="1.5"/><path d="M12 8v4l3 3" stroke="#f472b6" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
+          <div class="font-semibold text-white mb-2">Autonomous Reporting Engine</div>
+          <div class="text-slate-500 text-sm leading-relaxed">Eliminates 94% of manual reporting time. Auto-generated executive dashboards delivered before your morning standup.</div>
+          <div class="mt-4 flex items-center gap-2 text-xs text-pink-400 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
+            <span>Explore module</span>
+            <span>→</span>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-6 group hover:border-green-400/30 transition-all duration-300 cursor-default" style="border:1px solid var(--border);">
+          <div class="w-10 h-10 rounded-xl mb-4 flex items-center justify-center" style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.2);">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="font-semibold text-white mb-2">Anomaly Detection & Alerts</div>
+          <div class="text-slate-500 text-sm leading-relaxed">24/7 watchdog across all revenue streams. Gets notified of drops, spikes, and fraud patterns before they compound.</div>
+          <div class="mt-4 flex items-center gap-2 text-xs text-green-400 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
+            <span>Explore module</span>
+            <span>→</span>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-6 group hover:border-cyan-400/30 transition-all duration-300 cursor-default" style="border:1px solid var(--border);">
+          <div class="w-10 h-10 rounded-xl mb-4 flex items-center justify-center" style="background:rgba(0,245,255,0.1);border:1px solid rgba(0,245,255,0.2);">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" stroke="#00f5ff" stroke-width="1.5" stroke-linecap="round"/><circle cx="9" cy="7" r="4" stroke="#00f5ff" stroke-width="1.5"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" stroke="#00f5ff" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
+          <div class="font-semibold text-white mb-2">Team Velocity Tracker</div>
+          <div class="text-slate-500 text-sm leading-relaxed">Per-rep performance intelligence mapped against revenue outcomes. Pinpoints coaching gaps before they become quota misses.</div>
+          <div class="mt-4 flex items-center gap-2 text-xs text-cyan-400 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
+            <span>Explore module</span>
+            <span>→</span>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-6 group hover:border-violet-400/30 transition-all duration-300 cursor-default" style="border:1px solid var(--border);">
+          <div class="w-10 h-10 rounded-xl mb-4 flex items-center justify-center" style="background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.2);">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" stroke="#8b5cf6" stroke-width="1.5"/><path d="M8 21h8M12 17v4" stroke="#8b5cf6" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </div>
+          <div class="font-semibold text-white mb-2">Attribution Command Center</div>
+          <div class="text-slate-500 text-sm leading-relaxed">Multi-touch attribution across 30+ channels. Know precisely which dollar drove which deal — then double it.</div>
+          <div class="mt-4 flex items-center gap-2 text-xs text-violet-400 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
+            <span>Explore module</span>
+            <span>→</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <div class="divider mx-8"></div>
+
+  <!-- FINAL CTA -->
+  <section class="py-28 px-4 sm:px-6 lg:px-8 text-center">
+    <div class="max-w-3xl mx-auto">
+      <div class="inline-flex items-center gap-2 glass px-4 py-2 rounded-full text-xs font-mono text-cyan-400 mb-8">
+        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+        NO CREDIT CARD. 14-DAY FULL ACCESS.
+      </div>
+      <h2 class="font-display text-5xl font-800 mb-6 leading-tight" style="font-weight:800;">
+        Every day without APEX is<br />
+        <span style="background:linear-gradient(135deg,var(--cyan),var(--violet));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
+          revenue left on the table.
+        </span>
+      </h2>
+      <p class="text-slate-500 text-lg mb-10">Your competitors are already automating. The window to lead is closing.</p>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+        <button class="btn-primary px-10 py-4 rounded-xl text-base font-semibold cursor-pointer w-full sm:w-auto">
+          Activate APEX Free — 14 Days →
+        </button>
+        <button class="btn-ghost px-8 py-4 rounded-xl text-base cursor-pointer w-full sm:w-auto">
+          Talk to Sales
+        </button>
+      </div>
+      <p class="text-slate-600 text-sm mt-6 font-mono">avg. onboarding: 8 minutes · avg. time-to-first-insight: same day</p>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-white/5 py-10 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,var(--cyan),var(--violet));">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M8 1L14 4.5V11.5L8 15L2 11.5V4.5L8 1Z" stroke="white" stroke-width="1.5" fill="none"/><circle cx="8" cy="8" r="2" fill="white"/></svg>
+        </div>
+        <span class="font-display font-700 text-sm" style="font-weight:700;">APEX<span class="neon-cyan">.</span></span>
+        <span class="text-slate-700 text-xs font-mono ml-2">© 2026</span>
+      </div>
+      <div class="flex items-center gap-6 text-xs text-slate-600 font-mono">
+        <a href="#" class="hover:text-slate-400 transition-colors cursor-pointer">Privacy</a>
+        <a href="#" class="hover:text-slate-400 transition-colors cursor-pointer">Terms</a>
+        <a href="#" class="hover:text-slate-400 transition-colors cursor-pointer">Security</a>
+        <a href="#" class="hover:text-slate-400 transition-colors cursor-pointer">Status</a>
+      </div>
+    </div>
+  </footer>
+
+</div><!-- end main wrapper -->
+
+<script>
+// ─── COMPARISON MATRIX DATA ───────────────────────────────────────────────
+const matrixRows = [
+  { label: 'Real-time revenue tracking', sub: 'Live P&L across all channels', apex: true, legacy: false },
+  { label: 'AI bid optimization', sub: 'ML-driven auction decisions', apex: true, legacy: false },
+  { label: 'Automated reporting', sub: 'Zero manual spreadsheet work', apex: true, legacy: false },
+  { label: 'Multi-channel attribution', sub: '30+ touchpoint accuracy', apex: true, legacy: false },
+  { label: 'Close rate lift engine', sub: 'Behavioral AI sequencing', apex: true, legacy: false },
+  { label: 'Anomaly alerts', sub: 'Sub-60-second detection', apex: true, legacy: false },
+  { label: 'Team performance scoring', sub: 'Per-rep revenue mapping', apex: true, legacy: true },
+  { label: 'Enterprise API access', sub: 'Full REST + Webhooks', apex: true, legacy: false },
+  { label: 'Setup time', sub: 'Time to first insight', apex: '< 10 min', legacy: '3–8 weeks' },
+];
+
+function buildMatrix() {
+  const body = document.getElementById('matrix-body');
+  matrixRows.forEach((row, i) => {
+    const isLast = i === matrixRows.length - 1;
+    const div = document.createElement('div');
+    div.className = `grid grid-cols-3 sm:grid-cols-4 gap-0 ${isLast ? '' : 'border-b border-white/5'} hover:bg-white/[0.015] transition-colors`;
+
+    const apexVal = typeof row.apex === 'boolean'
+      ? row.apex
+        ? `<svg class="check-icon w-5 h-5" fill="none" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+        : `<svg class="cross-icon w-5 h-5" fill="none" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/></svg>`
+      : `<span class="font-mono text-xs text-cyan-400">${row.apex}</span>`;
+
+    const legacyVal = typeof row.legacy === 'boolean'
+      ? row.legacy
+        ? `<svg class="text-slate-400 w-5 h-5" fill="none" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+        : `<svg class="cross-icon w-5 h-5" fill="none" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/></svg>`
+      : `<span class="font-mono text-xs text-slate-500">${row.legacy}</span>`;
+
+    div.innerHTML = `
+      <div class="p-4 sm:p-5 col-span-1 sm:col-span-2 border-r border-white/5">
+        <div class="text-sm text-slate-200 font-medium">${row.label}</div>
+        <div class="text-xs text-slate-600 mt-0.5">${row.sub}</div>
+      </div>
+      <div class="p-4 sm:p-5 border-r border-white/5 flex items-center justify-center" style="background:rgba(0,245,255,0.02);">
+        ${apexVal}
+      </div>
+      <div class="p-4 sm:p-5 flex items-center justify-center">
+        ${legacyVal}
+      </div>
+    `;
+    body.appendChild(div);
+  });
+}
+buildMatrix();
+
+// ─── CALCULATOR ENGINE ────────────────────────────────────────────────────
+const spendSlider = document.getElementById('spend-slider');
+const rateSlider  = document.getElementById('rate-slider');
+const teamSlider  = document.getElementById('team-slider');
+
+const spendDisp  = document.getElementById('spend-display');
+const rateDisp   = document.getElementById('rate-display');
+const teamDisp   = document.getElementById('team-display');
+
+const revenueDisp = document.getElementById('revenue-display');
+const hoursDisp   = document.getElementById('hours-display');
+const adWasteEl   = document.getElementById('ad-waste');
+const closeLiftEl = document.getElementById('close-lift');
+const laborSaveEl = document.getElementById('labor-save');
+const annualDisp  = document.getElementById('annual-display');
+
+const revenueBar  = document.getElementById('revenue-bar');
+const hoursBar    = document.getElementById('hours-bar');
+const adBar       = document.getElementById('ad-bar');
+const closeBar    = document.getElementById('close-bar');
+const laborBar    = document.getElementById('labor-bar');
+const ringEl      = document.getElementById('ring-progress');
+const ringPct     = document.getElementById('ring-pct');
+const ringLabel   = document.getElementById('ring-label');
+
+const RING_CIRCUMFERENCE = 2 * Math.PI * 66; // r=66
+
+function fmt(n) {
+  if (n >= 1000000) return '$' + (n / 1000000).toFixed(1) + 'M';
+  if (n >= 1000) return '$' + (n / 1000).toFixed(0) + 'K';
+  return '$' + n.toFixed(0);
+}
+
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+function setSliderPct(el, val, min, max) {
+  const pct = ((val - min) / (max - min)) * 100;
+  el.style.setProperty('--pct', pct + '%');
+}
+
+function updateRing(score) {
+  // score 0-100
+  const offset = RING_CIRCUMFERENCE - (score / 100) * RING_CIRCUMFERENCE;
+  ringEl.style.strokeDashoffset = offset;
+  ringPct.textContent = Math.round(score) + '%';
+  if (score >= 75) { ringPct.setAttribute('fill','#00f5ff'); ringLabel.textContent = 'Exceptional'; }
+  else if (score >= 50) { ringPct.setAttribute('fill','#10b981'); ringLabel.textContent = 'Strong'; }
+  else if (score >= 30) { ringPct.setAttribute('fill','#f59e0b'); ringLabel.textContent = 'Moderate'; }
+  else { ringPct.setAttribute('fill','#ef4444'); ringLabel.textContent = 'Critical'; }
+}
+
+function calculate() {
+  const spend = parseInt(spendSlider.value);
+  const rate  = parseInt(rateSlider.value);
+  const team  = parseInt(teamSlider.value);
+
+  // Update displays
+  spendDisp.textContent = '$' + spend.toLocaleString();
+  rateDisp.textContent  = rate + '%';
+  teamDisp.textContent  = team;
+
+  // Update track fills
+  setSliderPct(spendSlider, spend, 1000, 100000);
+  setSliderPct(rateSlider,  rate,  1,    50);
+  setSliderPct(teamSlider,  team,  1,    100);
+
+  // ── Calculation logic ──
+  // 1. Ad waste eliminated: 28% of ad spend is typically wasted; APEX recovers 75% of that
+  const adWaste = spend * 0.28 * 0.75;
+
+  // 2. Close rate lift: APEX improves close rate by 40% of current, generating additional pipeline value
+  //    Assume avg deal = $4,500, leads per month = spend/150
+  const leadsPerMonth = spend / 150;
+  const currentDeals  = leadsPerMonth * (rate / 100);
+  const newRate       = rate * 1.4;
+  const newDeals      = leadsPerMonth * (newRate / 100);
+  const closeLift     = (newDeals - currentDeals) * 4500;
+
+  // 3. Labor cost recovery: each team member wastes avg 18hrs/month on manual work; APEX reclaims 80%
+  const hoursReclaimed = team * 18 * 0.80;
+  const laborSave      = hoursReclaimed * 65; // $65/hr avg blended rate
+
+  const totalMonthly = adWaste + closeLift + laborSave;
+  const totalAnnual  = totalMonthly * 12;
+
+  // ROI score: normalized to a $100K/month ceiling
+  const roiScore = clamp((totalMonthly / 50000) * 100, 5, 98);
+
+  // ── Update result DOM ──
+  revenueDisp.textContent = fmt(totalMonthly);
+  hoursDisp.textContent   = Math.round(hoursReclaimed) + ' hrs';
+  adWasteEl.textContent   = fmt(adWaste);
+  closeLiftEl.textContent = fmt(closeLift);
+  laborSaveEl.textContent = fmt(laborSave);
+  annualDisp.textContent  = fmt(totalAnnual);
+
+  // ── Update bars ──
+  const revPct   = clamp((totalMonthly / 50000) * 100, 2, 100);
+  const hrsPct   = clamp((hoursReclaimed / (100 * 14.4)) * 100, 2, 100);
+  const adPct    = clamp((adWaste / totalMonthly) * 100, 0, 100);
+  const closePct = clamp((closeLift / totalMonthly) * 100, 0, 100);
+  const labPct   = clamp((laborSave / totalMonthly) * 100, 0, 100);
+
+  revenueBar.style.width = revPct + '%';
+  hoursBar.style.width   = hrsPct + '%';
+  adBar.style.width      = adPct + '%';
+  closeBar.style.width   = closePct + '%';
+  laborBar.style.width   = labPct + '%';
+
+  updateRing(roiScore);
+}
+
+spendSlider.addEventListener('input', calculate);
+rateSlider.addEventListener('input', calculate);
+teamSlider.addEventListener('input', calculate);
+
+// ── Style team slider pink ──
+teamSlider.style.setProperty('--pct', '7%');
+const styleEl = document.createElement('style');
+styleEl.textContent = `
+  #team-slider::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, #f472b6 var(--pct, 7%), rgba(255,255,255,0.08) var(--pct, 7%));
+  }
+  #team-slider::-webkit-slider-thumb {
+    border-color: #f472b6;
+    box-shadow: 0 0 12px #f472b6, 0 0 24px rgba(244,114,182,0.3);
+  }
+  #team-slider::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 16px #f472b6, 0 0 32px rgba(244,114,182,0.5);
+  }
+`;
+document.head.appendChild(styleEl);
+
+// Initial calculation
+calculate();
+</script>
+</body>
+</html>
